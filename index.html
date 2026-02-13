@@ -1,0 +1,686 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Zap, Star, Trophy, Sword, Shield, Award, Crown, User, ChevronRight, X, Check } from 'lucide-react';
+
+const ArticulationRPG = () => {
+  // Game State
+  const [gameState, setGameState] = useState('character-creation'); // character-creation, playing, dialogue, battle
+  const [player, setPlayer] = useState({
+    name: 'Hunter',
+    x: 400,
+    y: 300,
+    direction: 'down',
+    level: 1,
+    xp: 0,
+    totalXP: 0,
+    hairColor: '#8B4513',
+    skinTone: '#FFE4C4',
+    outfitColor: '#4169E1',
+    inventory: [],
+    achievements: [],
+    completedQuests: []
+  });
+  
+  const [currentZone, setCurrentZone] = useState(1); // 1-4 for weeks
+  const [dialogue, setDialogue] = useState(null);
+  const [questMarkers, setQuestMarkers] = useState([]);
+  const [showInventory, setShowInventory] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [bossBattle, setBossBattle] = useState(null);
+  
+  const canvasRef = useRef(null);
+  const keysPressed = useRef({});
+
+  // Zones data
+  const zones = {
+    1: { 
+      name: 'Foundation Village', 
+      color: '#4A90E2',
+      description: 'A peaceful village where communication masters gather',
+      bgColor: '#2C5F2D',
+      npcs: [
+        { id: 'mentor1', x: 300, y: 200, name: 'Master Chen', sprite: '🧙' },
+        { id: 'quest1', x: 500, y: 300, name: 'Quest Giver', sprite: '📋' }
+      ]
+    },
+    2: { 
+      name: 'Mechanics Forest', 
+      color: '#9B59B6',
+      description: 'Ancient woods where skills are honed',
+      bgColor: '#1B4D3E',
+      npcs: [
+        { id: 'mentor2', x: 400, y: 250, name: 'Sage Luna', sprite: '🧝' }
+      ]
+    },
+    3: { 
+      name: 'Adaptation Caves', 
+      color: '#16A085',
+      description: 'Mysterious caverns of transformation',
+      bgColor: '#2C3E50',
+      npcs: [
+        { id: 'mentor3', x: 350, y: 280, name: 'Elder Kai', sprite: '🧙‍♂️' }
+      ]
+    },
+    4: { 
+      name: 'Mastery Peak', 
+      color: '#F39C12',
+      description: 'The summit where legends are born',
+      bgColor: '#34495E',
+      npcs: [
+        { id: 'boss', x: 400, y: 200, name: 'Grand Master', sprite: '👑' }
+      ]
+    }
+  };
+
+  // Quest data (simplified from original program)
+  const quests = {
+    1: [
+      { day: 1, title: 'Pyramid Principle', xp: 50, npc: 'mentor1' },
+      { day: 2, title: 'Structure Practice', xp: 50, npc: 'quest1' },
+      { day: 7, title: 'Boss: Foundation Test', xp: 100, npc: 'mentor1', isBoss: true }
+    ],
+    2: [
+      { day: 8, title: 'Pause & Preview', xp: 50, npc: 'mentor2' },
+      { day: 14, title: 'Boss: Mechanics Mastery', xp: 100, npc: 'mentor2', isBoss: true }
+    ],
+    3: [
+      { day: 15, title: 'Energy Matching', xp: 50, npc: 'mentor3' },
+      { day: 21, title: 'Boss: Adaptation Challenge', xp: 100, npc: 'mentor3', isBoss: true }
+    ],
+    4: [
+      { day: 22, title: 'Final Trials', xp: 60, npc: 'boss' },
+      { day: 30, title: 'Boss: Grand Master Challenge', xp: 200, npc: 'boss', isBoss: true }
+    ]
+  };
+
+  // Character Creation
+  const CharacterCreation = () => {
+    const [tempPlayer, setTempPlayer] = useState(player);
+    
+    return (
+      <div className="fixed inset-0 bg-black flex items-center justify-center z-50">
+        <div className="bg-gradient-to-b from-gray-900 to-black border-4 border-cyan-400 rounded-lg p-8 max-w-2xl w-full mx-4 shadow-2xl shadow-cyan-500/50">
+          <h2 className="text-3xl font-black text-cyan-400 mb-6 text-center tracking-wider">CREATE YOUR HUNTER</h2>
+          
+          {/* Character Preview */}
+          <div className="bg-gray-800 rounded-lg p-6 mb-6 flex justify-center">
+            <div className="relative">
+              <div 
+                className="w-32 h-32 rounded-full border-4 border-cyan-400 flex items-center justify-center text-6xl"
+                style={{ backgroundColor: tempPlayer.skinTone }}
+              >
+                <div style={{ color: tempPlayer.hairColor }}>👤</div>
+              </div>
+              <div 
+                className="absolute bottom-0 inset-x-0 h-16 rounded-b-full"
+                style={{ backgroundColor: tempPlayer.outfitColor, opacity: 0.8 }}
+              />
+            </div>
+          </div>
+
+          {/* Name Input */}
+          <div className="mb-4">
+            <label className="text-cyan-400 text-sm font-bold block mb-2">HUNTER NAME</label>
+            <input
+              type="text"
+              value={tempPlayer.name}
+              onChange={(e) => setTempPlayer({...tempPlayer, name: e.target.value})}
+              className="w-full bg-black border-2 border-cyan-500 rounded px-4 py-2 text-white focus:outline-none focus:border-cyan-300"
+              placeholder="Enter your name..."
+            />
+          </div>
+
+          {/* Hair Color */}
+          <div className="mb-4">
+            <label className="text-cyan-400 text-sm font-bold block mb-2">HAIR COLOR</label>
+            <div className="flex gap-2">
+              {['#8B4513', '#000000', '#FFD700', '#FF6347', '#4B0082', '#00CED1'].map(color => (
+                <button
+                  key={color}
+                  onClick={() => setTempPlayer({...tempPlayer, hairColor: color})}
+                  className={`w-12 h-12 rounded-full border-2 ${tempPlayer.hairColor === color ? 'border-white scale-110' : 'border-gray-600'}`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Skin Tone */}
+          <div className="mb-4">
+            <label className="text-cyan-400 text-sm font-bold block mb-2">SKIN TONE</label>
+            <div className="flex gap-2">
+              {['#FFE4C4', '#F1C27D', '#C68642', '#8D5524', '#604020', '#3B2414'].map(color => (
+                <button
+                  key={color}
+                  onClick={() => setTempPlayer({...tempPlayer, skinTone: color})}
+                  className={`w-12 h-12 rounded-full border-2 ${tempPlayer.skinTone === color ? 'border-white scale-110' : 'border-gray-600'}`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Outfit Color */}
+          <div className="mb-6">
+            <label className="text-cyan-400 text-sm font-bold block mb-2">OUTFIT COLOR</label>
+            <div className="flex gap-2">
+              {['#4169E1', '#DC143C', '#32CD32', '#FFD700', '#9370DB', '#000000'].map(color => (
+                <button
+                  key={color}
+                  onClick={() => setTempPlayer({...tempPlayer, outfitColor: color})}
+                  className={`w-12 h-12 rounded-full border-2 ${tempPlayer.outfitColor === color ? 'border-white scale-110' : 'border-gray-600'}`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Start Button */}
+          <button
+            onClick={() => {
+              setPlayer(tempPlayer);
+              setGameState('playing');
+            }}
+            className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black py-4 rounded-lg hover:from-cyan-400 hover:to-blue-500 transition-all text-lg tracking-wider shadow-lg shadow-cyan-500/50"
+          >
+            START ADVENTURE
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  // Dialogue System
+  const DialogueBox = () => {
+    if (!dialogue) return null;
+
+    return (
+      <div className="fixed inset-0 bg-black/80 flex items-end justify-center z-40 p-4">
+        <div className="bg-gradient-to-b from-gray-900 to-black border-4 border-cyan-400 rounded-lg p-6 max-w-3xl w-full mb-20 shadow-2xl shadow-cyan-500/50">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="text-6xl">{dialogue.sprite}</div>
+            <div className="flex-1">
+              <div className="text-cyan-400 font-bold text-lg mb-2">{dialogue.name}</div>
+              <div className="text-white text-sm leading-relaxed">{dialogue.text}</div>
+            </div>
+          </div>
+          
+          {dialogue.quest && (
+            <div className="bg-cyan-900/30 border-2 border-cyan-500 rounded-lg p-4 mb-4">
+              <div className="text-cyan-400 font-bold mb-2">NEW QUEST!</div>
+              <div className="text-white text-sm">{dialogue.quest.title}</div>
+              <div className="text-cyan-300 text-xs mt-1">Reward: +{dialogue.quest.xp} XP</div>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            {dialogue.options ? dialogue.options.map((option, idx) => (
+              <button
+                key={idx}
+                onClick={() => {
+                  option.action();
+                  setDialogue(null);
+                }}
+                className="flex-1 bg-cyan-500 hover:bg-cyan-400 text-black font-bold py-2 px-4 rounded transition-all"
+              >
+                {option.text}
+              </button>
+            )) : (
+              <button
+                onClick={() => setDialogue(null)}
+                className="w-full bg-cyan-500 hover:bg-cyan-400 text-black font-bold py-2 px-4 rounded transition-all"
+              >
+                Continue
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Boss Battle Screen
+  const BossBattle = () => {
+    if (!bossBattle) return null;
+
+    const [battleChoice, setBattleChoice] = useState(null);
+
+    const handleBattleChoice = (choice) => {
+      setBattleChoice(choice);
+      setTimeout(() => {
+        // Win the battle
+        setPlayer(prev => ({
+          ...prev,
+          xp: prev.xp + bossBattle.xp,
+          totalXP: prev.totalXP + bossBattle.xp,
+          completedQuests: [...prev.completedQuests, bossBattle.questId]
+        }));
+        setBossBattle(null);
+        setBattleChoice(null);
+        
+        // Show victory dialogue
+        setDialogue({
+          name: 'System',
+          sprite: '⚔️',
+          text: `Victory! You've earned ${bossBattle.xp} XP and proven your mastery!`,
+        });
+      }, 2000);
+    };
+
+    return (
+      <div className="fixed inset-0 bg-black flex items-center justify-center z-50">
+        <div className="max-w-4xl w-full mx-4">
+          <div className="bg-gradient-to-b from-gray-900 to-black border-4 border-red-500 rounded-lg p-8 shadow-2xl shadow-red-500/50">
+            <div className="text-center mb-8">
+              <div className="text-red-500 font-black text-2xl tracking-wider mb-2">⚔️ BOSS BATTLE ⚔️</div>
+              <div className="text-4xl mb-4">{bossBattle.sprite}</div>
+              <div className="text-white font-bold text-xl">{bossBattle.title}</div>
+            </div>
+
+            {!battleChoice ? (
+              <div className="space-y-4">
+                <div className="text-cyan-400 text-center mb-4">Choose your approach:</div>
+                <button
+                  onClick={() => handleBattleChoice('structured')}
+                  className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold py-4 px-6 rounded-lg hover:from-cyan-400 hover:to-blue-500 transition-all"
+                >
+                  🎯 Use Structured Communication
+                </button>
+                <button
+                  onClick={() => handleBattleChoice('adaptive')}
+                  className="w-full bg-gradient-to-r from-purple-500 to-pink-600 text-white font-bold py-4 px-6 rounded-lg hover:from-purple-400 hover:to-pink-500 transition-all"
+                >
+                  🎭 Adapt to the Situation
+                </button>
+                <button
+                  onClick={() => handleBattleChoice('confident')}
+                  className="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold py-4 px-6 rounded-lg hover:from-green-400 hover:to-emerald-500 transition-all"
+                >
+                  💪 Speak with Confidence
+                </button>
+              </div>
+            ) : (
+              <div className="text-center">
+                <div className="text-cyan-400 text-xl font-bold mb-4 animate-pulse">
+                  Executing strategy...
+                </div>
+                <div className="text-white">Your training pays off!</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Stats Panel
+  const StatsPanel = () => {
+    if (!showStats) return null;
+
+    return (
+      <div className="fixed top-20 right-4 bg-gradient-to-b from-gray-900 to-black border-2 border-cyan-400 rounded-lg p-4 w-64 shadow-2xl shadow-cyan-500/30 z-30">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-cyan-400 font-bold text-sm">HUNTER STATS</h3>
+          <button onClick={() => setShowStats(false)} className="text-gray-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        
+        <div className="space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400">Name:</span>
+            <span className="text-white font-bold">{player.name}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400">Level:</span>
+            <span className="text-cyan-400 font-bold">{player.level}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400">Total XP:</span>
+            <span className="text-cyan-400 font-bold">{player.totalXP}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400">Quests:</span>
+            <span className="text-green-400 font-bold">{player.completedQuests.length}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-gray-400">Zone:</span>
+            <span className="text-purple-400 font-bold">{zones[currentZone].name}</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Inventory Panel
+  const InventoryPanel = () => {
+    if (!showInventory) return null;
+
+    return (
+      <div className="fixed top-20 left-4 bg-gradient-to-b from-gray-900 to-black border-2 border-purple-400 rounded-lg p-4 w-72 shadow-2xl shadow-purple-500/30 z-30 max-h-96 overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-purple-400 font-bold text-sm">INVENTORY</h3>
+          <button onClick={() => setShowInventory(false)} className="text-gray-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        
+        <div className="space-y-2">
+          {player.inventory.length === 0 ? (
+            <div className="text-gray-500 text-xs text-center py-4">
+              Complete quests to collect skills
+            </div>
+          ) : (
+            player.inventory.map((item, idx) => (
+              <div key={idx} className="bg-purple-900/30 border border-purple-500/30 rounded p-2">
+                <div className="text-purple-300 text-xs">{item}</div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {player.achievements.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-gray-700">
+            <h4 className="text-yellow-400 font-bold text-xs mb-2">ACHIEVEMENTS</h4>
+            {player.achievements.map((achievement, idx) => (
+              <div key={idx} className="flex items-center gap-2 text-xs text-yellow-300 mb-1">
+                <Trophy className="w-3 h-3" />
+                {achievement}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Game Canvas
+  useEffect(() => {
+    if (gameState !== 'playing') return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    const zone = zones[currentZone];
+
+    // Handle movement
+    const gameLoop = setInterval(() => {
+      const speed = 3;
+      let newX = player.x;
+      let newY = player.y;
+      let newDirection = player.direction;
+
+      if (keysPressed.current['ArrowUp'] || keysPressed.current['w']) {
+        newY -= speed;
+        newDirection = 'up';
+      }
+      if (keysPressed.current['ArrowDown'] || keysPressed.current['s']) {
+        newY += speed;
+        newDirection = 'down';
+      }
+      if (keysPressed.current['ArrowLeft'] || keysPressed.current['a']) {
+        newX -= speed;
+        newDirection = 'left';
+      }
+      if (keysPressed.current['ArrowRight'] || keysPressed.current['d']) {
+        newX += speed;
+        newDirection = 'right';
+      }
+
+      // Boundary checking
+      newX = Math.max(20, Math.min(canvas.width - 20, newX));
+      newY = Math.max(20, Math.min(canvas.height - 20, newY));
+
+      if (newX !== player.x || newY !== player.y) {
+        setPlayer(prev => ({ ...prev, x: newX, y: newY, direction: newDirection }));
+      }
+
+      // Check NPC interactions
+      zone.npcs.forEach(npc => {
+        const distance = Math.sqrt(Math.pow(player.x - npc.x, 2) + Math.pow(player.y - npc.y, 2));
+        if (distance < 50 && keysPressed.current[' ']) {
+          // Interact with NPC
+          handleNPCInteraction(npc);
+        }
+      });
+    }, 1000 / 60);
+
+    return () => clearInterval(gameLoop);
+  }, [player, gameState, currentZone]);
+
+  // Render game
+  useEffect(() => {
+    if (gameState !== 'playing') return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    const zone = zones[currentZone];
+
+    // Clear canvas
+    ctx.fillStyle = zone.bgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    for (let i = 0; i < canvas.width; i += 40) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, canvas.height);
+      ctx.stroke();
+    }
+    for (let i = 0; i < canvas.height; i += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(canvas.width, i);
+      ctx.stroke();
+    }
+
+    // Draw NPCs
+    zone.npcs.forEach(npc => {
+      ctx.font = '32px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(npc.sprite, npc.x, npc.y);
+      
+      // Draw name tag
+      ctx.font = '12px Arial';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(npc.x - 40, npc.y - 50, 80, 20);
+      ctx.fillStyle = '#00CED1';
+      ctx.fillText(npc.name, npc.x, npc.y - 35);
+
+      // Draw quest marker if available
+      const availableQuest = quests[currentZone]?.find(q => 
+        q.npc === npc.id && !player.completedQuests.includes(`${currentZone}-${q.day}`)
+      );
+      if (availableQuest) {
+        ctx.fillStyle = availableQuest.isBoss ? '#FF0000' : '#FFD700';
+        ctx.fillText('!', npc.x, npc.y - 60);
+      }
+    });
+
+    // Draw player
+    ctx.font = '32px Arial';
+    ctx.fillStyle = player.outfitColor;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 16, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Draw player name
+    ctx.font = '10px Arial';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(player.x - 30, player.y - 40, 60, 15);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.fillText(player.name, player.x, player.y - 30);
+
+  }, [player, currentZone, gameState]);
+
+  // Handle keyboard
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      keysPressed.current[e.key] = true;
+    };
+
+    const handleKeyUp = (e) => {
+      keysPressed.current[e.key] = false;
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  // Handle NPC interaction
+  const handleNPCInteraction = (npc) => {
+    const availableQuest = quests[currentZone]?.find(q => 
+      q.npc === npc.id && !player.completedQuests.includes(`${currentZone}-${q.day}`)
+    );
+
+    if (availableQuest) {
+      if (availableQuest.isBoss) {
+        // Start boss battle
+        setBossBattle({
+          ...availableQuest,
+          sprite: npc.sprite,
+          questId: `${currentZone}-${availableQuest.day}`
+        });
+      } else {
+        // Regular quest dialogue
+        setDialogue({
+          name: npc.name,
+          sprite: npc.sprite,
+          text: `Are you ready to take on this quest?`,
+          quest: availableQuest,
+          options: [
+            {
+              text: 'Accept Quest',
+              action: () => {
+                setPlayer(prev => ({
+                  ...prev,
+                  xp: prev.xp + availableQuest.xp,
+                  totalXP: prev.totalXP + availableQuest.xp,
+                  completedQuests: [...prev.completedQuests, `${currentZone}-${availableQuest.day}`],
+                  inventory: [...prev.inventory, availableQuest.title]
+                }));
+              }
+            },
+            {
+              text: 'Not Yet',
+              action: () => {}
+            }
+          ]
+        });
+      }
+    } else {
+      // Just chat
+      setDialogue({
+        name: npc.name,
+        sprite: npc.sprite,
+        text: `Welcome to ${zones[currentZone].name}! Keep training, hunter!`
+      });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-black relative overflow-hidden">
+      {/* Background effects */}
+      <div className="fixed inset-0 opacity-10">
+        <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/20 via-purple-500/20 to-pink-500/20 animate-pulse"></div>
+      </div>
+
+      {gameState === 'character-creation' && <CharacterCreation />}
+
+      {gameState === 'playing' && (
+        <>
+          {/* Top HUD */}
+          <div className="fixed top-0 left-0 right-0 bg-gradient-to-b from-black to-transparent p-4 z-20">
+            <div className="max-w-7xl mx-auto flex items-center justify-between">
+              {/* Player info */}
+              <div className="flex items-center gap-4">
+                <div 
+                  className="w-12 h-12 rounded-full border-2 border-cyan-400 flex items-center justify-center"
+                  style={{ backgroundColor: player.outfitColor }}
+                >
+                  <span className="text-white text-xs font-bold">Lv{player.level}</span>
+                </div>
+                <div>
+                  <div className="text-white font-bold text-sm">{player.name}</div>
+                  <div className="text-cyan-400 text-xs">{zones[currentZone].name}</div>
+                </div>
+              </div>
+
+              {/* XP Bar */}
+              <div className="flex-1 max-w-md mx-4">
+                <div className="bg-gray-900 border border-cyan-900 rounded-full h-6 overflow-hidden">
+                  <div 
+                    className="bg-gradient-to-r from-cyan-500 to-blue-600 h-full transition-all duration-500 flex items-center justify-center"
+                    style={{ width: `${(player.xp % 100)}%` }}
+                  >
+                    <span className="text-xs font-bold text-white">{player.totalXP} XP</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowStats(!showStats)}
+                  className="bg-cyan-500/20 border border-cyan-400 text-cyan-400 px-4 py-2 rounded font-bold text-xs hover:bg-cyan-500/30 transition-all"
+                >
+                  STATS
+                </button>
+                <button
+                  onClick={() => setShowInventory(!showInventory)}
+                  className="bg-purple-500/20 border border-purple-400 text-purple-400 px-4 py-2 rounded font-bold text-xs hover:bg-purple-500/30 transition-all"
+                >
+                  INVENTORY
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Game Canvas */}
+          <div className="flex items-center justify-center min-h-screen pt-20">
+            <div className="relative">
+              <canvas
+                ref={canvasRef}
+                width={800}
+                height={600}
+                className="border-4 border-cyan-400 rounded-lg shadow-2xl shadow-cyan-500/50"
+              />
+              
+              {/* Controls hint */}
+              <div className="absolute bottom-4 left-4 bg-black/80 border border-cyan-400 rounded px-3 py-2 text-xs text-cyan-400">
+                WASD/Arrows: Move | SPACE: Interact
+              </div>
+
+              {/* Zone portals */}
+              {currentZone < 4 && player.completedQuests.filter(q => q.startsWith(`${currentZone}-`)).length >= 2 && (
+                <button
+                  onClick={() => setCurrentZone(currentZone + 1)}
+                  className="absolute top-4 right-4 bg-gradient-to-r from-yellow-500 to-orange-600 border-2 border-white text-white px-4 py-2 rounded-lg font-bold text-xs hover:scale-105 transition-all shadow-lg animate-pulse"
+                >
+                  ➡️ NEXT ZONE
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Panels */}
+          <StatsPanel />
+          <InventoryPanel />
+          <DialogueBox />
+          <BossBattle />
+        </>
+      )}
+    </div>
+  );
+};
+
+export default ArticulationRPG;
